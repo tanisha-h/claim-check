@@ -1,0 +1,32 @@
+{
+  "classes": [
+    "battery",
+    "biological",
+    "cardboard",
+    "clothes",
+    "glass",
+    "metal",
+    "paper",
+    "plastic",
+    "shoes",
+    "trash"
+  ],
+  "results": [
+    {
+      "model": "resnet18",
+      "test_accuracy": 0.8934203371397499,
+      "macro_f1": 0.8820735888476996,
+      "train_seconds": 386,
+      "co2_kg_estimate": 0.0011522439956706768,
+      "params_millions": 11.18
+    },
+    {
+      "model": "mobilenet_v3_large",
+      "test_accuracy": 0.9401848830886351,
+      "macro_f1": 0.9335212622416396,
+      "train_seconds": 246,
+      "co2_kg_estimate": 0.0007608766233313776,
+      "params_millions": 4.21
+    }
+  ]
+}

@@ -1,0 +1,12 @@
+streamlit
+numpy
+pandas
+pdfplumber
+Pillow
+easyocr
+torch
+torchvision
+faiss-cpu
+sentence-transformers
+transformers
+scikit-learn

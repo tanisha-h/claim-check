@@ -1,0 +1,27 @@
+
+# Machine learning models
+models/
+*.pt
+*.safetensors
+*.joblib
+*.bin
+
+# Evidence and datasets
+data/
+
+# Source documents
+sources/
+*.pdf
+
+# Old versions
+old/
+
+# Python cache
+__pycache__/
+*.pyc
+
+# Secrets
+.env
+
+# Temporary files
+.ipynb_checkpoints/
