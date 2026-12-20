@@ -1,3 +1,5 @@
+from assets import ensure_assets
+ensure_assets()
 import json, re
 import pandas as pd, faiss
 from sentence_transformers import SentenceTransformer

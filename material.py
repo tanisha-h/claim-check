@@ -1,3 +1,5 @@
+from assets import ensure_assets
+ensure_assets()
 import json, re, torch, torch.nn as nn
 from torchvision import models, transforms as T
 
