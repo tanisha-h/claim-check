@@ -1,6 +1,6 @@
 # Claim Check: Multimodal Environmental Claim Verification
 
-**Live demo:** (https://greenwashing-d.streamlit.app/)(the app may take a minute to wake up and load its models)
+**Live demo:** (https://greenwashing-d.streamlit.app/)the app may take a minute to wake up and load its models)
 
 Claim Check finds environmental marketing claims in **text, images and PDF sustainability reports**, checks them against an evidence library and India's greenwashing guidelines, and compares packaging photos with what the claim says. It is **decision support for marketing and compliance teams, not a lie detector**.
 
