@@ -3,6 +3,9 @@ import numpy as np
 import streamlit as st
 import pdfplumber
 from PIL import Image, ImageDraw, ImageOps
+import lens
+from ui import highlight, gauge, chips, bar
+from vision import green_share, load_detector, find_cues, draw_cues, look_vs_proof
 
 st.set_page_config(page_title="Claim Check", page_icon="🌿", layout="wide")
 
@@ -59,6 +62,10 @@ def get_material():
 def get_reader():
     import easyocr, torch
     return easyocr.Reader(["en"], gpu=torch.cuda.is_available())
+
+@st.cache_resource(show_spinner="Loading the symbol finder...")
+def get_detector():
+    return load_detector()
 
 def split_sentences(text, min_words=5):
     text = re.sub(r"\[([^\]]*)\]\([^)]*\)", r"\1", text)
@@ -124,12 +131,14 @@ def show_flags(flags):
 
 def card(c):
     col = COLORS[c["category"]]
-    st.html(f'<div class="result"><div class="score" style="color:{col}">{c["score"]}<small>risk indicator</small></div>'
+    st.html(f'<div class="result">{gauge(c["score"], col)}'
             f'<div class="body"><span class="pill" style="background:{col}">{c["category"]}</span>'
-            f'<div class="claim">{html.escape(c["claim"])}</div><p>{html.escape(explain(c))}</p></div></div>')
+            f'<div class="claim">{highlight(c["claim"], c["vague"] + c["absolute"])}</div>'
+            f'{chips(c["checks"])}</div></div>')
     if c.get("material"):
         st.info(f"**Packaging check: {c['material']['status']}.** {c['material']['note']}")
-    with st.expander("Evidence viewer and score breakdown"):
+    with st.expander("Why this result?"):
+        st.write(explain(c))
         t1, t2, t3, t4, t5 = st.tabs(["Supporting", "Contradicting", "Rules that apply",
                                       "Score breakdown", "Compliance flags"])
         with t5:
@@ -172,7 +181,14 @@ def build_report(results):
 def show_results(out):
     results = out["results"]
     if out.get("image") is not None:
-        st.image(out["image"])
+        lens.show(out["image"], out["spots"])
+    if out.get("share") is not None:
+        look, proof = look_vs_proof(out["share"], out["cues"], results)
+        st.html(bar("How green it looks", look, "#5F7304") + bar("How well the words hold up", proof, "#946200"))
+        if look - proof >= 30:
+            st.warning("Looks greener than its wording supports.")
+        if out["cues"]:
+            st.caption("Spotted: " + ", ".join(sorted({c["name"] for c in out["cues"]})))
     if out.get("material"):
         st.markdown("**Material check (image model).** " + ", ".join(f"{l} {p:.0%}" for l, p in out["material"]))
         st.caption("An observation from a model trained on waste photos. It cannot prove whether a product is recyclable or eco-friendly.")
@@ -191,9 +207,14 @@ def show_results(out):
 tab_text, tab_img, tab_pdf = st.tabs(["Text", "Image", "PDF report"])
 
 with tab_text:
-    text = st.text_area("Company statement", height=130,
-        value="Our packaging is 100% eco-friendly and good for the planet. "
+    examples = {"Vague": "Our bottle is 100% eco-friendly and good for the planet.",
+                "Detailed": "We cut factory water use by 18% between 2021 and 2024, verified by an auditor.",
+                "Future promise": "We are committed to becoming net zero across our operations by 2040."}
+    for col, (name, sample) in zip(st.columns(3), examples.items()):
+        col.button(name, on_click=st.session_state.update, kwargs={"claim_text": sample})
+    st.session_state.setdefault("claim_text", "Our packaging is 100% eco-friendly and good for the planet. "
               "We reduced Scope 1 and 2 emissions by 30% between 2020 and 2024, verified by an independent auditor.")
+    text = st.text_area("Company statement", height=130, key="claim_text")
     force_all = st.checkbox("Treat every sentence as a claim (skip the claim detector)")
     if st.button("Check claims", key="b_text"):
         engine = get_engine()
@@ -201,6 +222,9 @@ with tab_text:
 
 with tab_img:
     f = st.file_uploader("Photo of packaging, an advert or a screenshot", type=["jpg", "jpeg", "png"])
+    if st.toggle("Use my camera"):
+        f = st.camera_input("Point at a label") or f
+    symbols = st.toggle("Find leaves, globes and seals (downloads an extra model)")
     if f and st.button("Scan image", key="b_img"):
         engine, reader = get_engine(), get_reader()
         img = ImageOps.exif_transpose(Image.open(f)).convert("RGB")
@@ -208,18 +232,37 @@ with tab_img:
         with st.spinner("Reading the image"):
             blocks = reader.readtext(np.array(img), paragraph=True)
         mat = get_material().classify(img)
-        draw, results = ImageDraw.Draw(img), []
+        share = green_share(img)
+        cues = []
+        if symbols:
+            with st.spinner("Looking for green imagery"):
+                cues = find_cues(img, get_detector())
+        draw, results, spots = ImageDraw.Draw(img), [], []
         for box, block in blocks:
-            found = assess_claims(split_sentences(block, 3), engine)
+            from engine import VAGUE, ABSOLUTE, has
+            sents = split_sentences(block, 2)
+            # Short slogans slip past the claim detector, so force those with green wording.
+            slogans = [s for s in sents if any(has(w, s.lower()) for w in VAGUE + ABSOLUTE)]
+            found = assess_claims(slogans, engine, force=True)
+            found += assess_claims([s for s in sents if s not in slogans], engine)
             results += found
             if found:
                 worst = max(found, key=lambda r: r["score"])
                 pts = [(int(x), int(y)) for x, y in box]
                 draw.line(pts + [pts[0]], fill=COLORS[worst["category"]], width=5)
+                xs, ys = zip(*pts)
+                spots.append({"x0": min(xs), "x1": max(xs), "y0": min(ys), "y1": max(ys),
+                              "color": COLORS[worst["category"]],
+                              "text": f'{worst["category"]} (risk {worst["score"]}): {worst["claim"]}'})
         from material import check_claim
         for r in results:
             r["material"] = check_claim(r["claim"], mat)
-        st.session_state["out"] = {"results": results, "image": img, "material": mat}
+        draw_cues(img, cues)
+        spots += [{**c["box"], "x0": c["box"]["xmin"], "x1": c["box"]["xmax"], "y0": c["box"]["ymin"],
+                   "y1": c["box"]["ymax"], "color": "#7B2CBF",
+                   "text": f'Green imagery: {c["name"]}. A picture is not proof.'} for c in cues]
+        st.session_state["out"] = {"results": results, "image": img, "material": mat,
+                                   "share": share, "cues": cues, "spots": spots}
 
 with tab_pdf:
     f = st.file_uploader("Sustainability or annual report", type=["pdf"])
