@@ -14,6 +14,12 @@ Environmental claims such as "eco-friendly" or "100% natural" are easy to make a
 - **Compliance flags:** wording rules (generic term, absolute claim, aspirational claim, comparison without a basis, certification without a named body, no scope), each linked to the retrieved guideline passage and page number.
 - **Image analysis:** EasyOCR (pretrained) reads text on packaging, and a **MobileNetV3 classifier trained on 12,259 waste images** identifies the packaging material. A claim such as "plastic-free" is compared with the result as an observation, not as proof.
 - **PDF reports:** upload a sustainability report and scan it page by page.
+- **Visual results:** a risk gauge per claim, highlighted vague words and proof chips, with the explanation one click away.
+- **X-ray lens:** move the cursor over a scanned image to reveal each claim's verdict.
+- **Looks vs proof:** compares how green an image looks (colour and imagery, a rough heuristic) with how well its wording holds up.
+- **Symbol finder (optional):** pretrained [OWL-ViT](https://huggingface.co/google/owlvit-base-patch32) (Apache 2.0) looks for leaves, trees, globes, recycling symbols and seals. A symbol is not proof.
+- **Camera scan and slogan check:** scan from a webcam or phone; short lines with green wording are checked even if the claim detector would skip them.
+- **One-click examples and a game:** sample claims on the Text tab and a four-round "Spot the greenwash" page.
 - **Report output:** four categories (Substantiated, Contradicted by evidence, Insufficient evidence, Potentially misleading), a rule-based risk indicator from 0 to 100 with a visible breakdown, and a downloadable report. The score is **not** a probability that a claim is true.
 
 ## Architecture
@@ -67,7 +73,10 @@ The smaller model was both more accurate and cheaper to train, so the app uses i
 | `material.py` | Packaging material model and claim consistency check |
 | `assets.py` | Downloads models and the evidence index from Hugging Face |
 | `greenwashing.py` | First version of the detector |
-| `pages/` | Model performance page |
+| `vision.py` | Green-colour measure and symbol finder |
+| `lens.py` | Cursor-following X-ray lens |
+| `ui.py` | Gauge, chips, bars and highlighting |
+| `pages/` | Label scan page (first-version detector) and the game |
 | `images/`, `results/` | Evaluation figures and results |
 
 ## Run it
