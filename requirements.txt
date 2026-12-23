@@ -10,3 +10,5 @@ faiss-cpu
 sentence-transformers
 transformers
 scikit-learn
+zxing-cpp
+requests
