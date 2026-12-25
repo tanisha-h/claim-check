@@ -1,4 +1,4 @@
-# Claim Check: Multimodal Environmental Claim Verification
+# Claim Check:Multimodal Environmental Claim Verification
 
 **Live demo:** (https://greenwashing-d.streamlit.app/) the app may take a minute to wake up and load its models)
 
